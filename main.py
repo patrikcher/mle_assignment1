@@ -17,10 +17,14 @@ import utils.data_processing_bronze_table
 import utils.data_processing_silver_table
 import utils.data_processing_gold_table
 import utils.data_processing_feature_bronze
+import utils.data_processing_feature_silver
 
 
 # Initialize SparkSession
-spark = pyspark.sql.SparkSession.builder.appName("dev").master("local[*]").getOrCreate()
+spark = pyspark.sql.SparkSession.builder \
+    .appName("dev") \
+    .master("local[*]") \
+    .getOrCreate()
 
 # Set log level to ERROR to hide warnings
 spark.sparkContext.setLogLevel("ERROR")
@@ -31,13 +35,12 @@ snapshot_date_str = "2023-01-01"
 start_date_str = "2023-01-01"
 end_date_str = "2024-12-01"
 
-
 # generate list of dates to process
 def generate_first_of_month_dates(start_date_str, end_date_str):
     # Convert the date strings to datetime objects
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
     end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
-
+    
     # List to store the first of month dates
     first_of_month_dates = []
 
@@ -47,7 +50,7 @@ def generate_first_of_month_dates(start_date_str, end_date_str):
     while current_date <= end_date:
         # Append the date in yyyy-mm-dd format
         first_of_month_dates.append(current_date.strftime("%Y-%m-%d"))
-
+        
         # Move to the first of the next month
         if current_date.month == 12:
             current_date = datetime(current_date.year + 1, 1, 1)
@@ -56,11 +59,10 @@ def generate_first_of_month_dates(start_date_str, end_date_str):
 
     return first_of_month_dates
 
-
 dates_str_lst = generate_first_of_month_dates(start_date_str, end_date_str)
 print(dates_str_lst)
 
-# create bronze datalake
+# --- BRONZE LAYER ---
 bronze_lms_directory = "datamart/bronze/lms/"
 bronze_features_directory = "datamart/bronze/features/"
 
@@ -68,53 +70,42 @@ for d in [bronze_lms_directory, bronze_features_directory]:
     if not os.path.exists(d):
         os.makedirs(d)
 
-# run bronze backfill
 for date_str in dates_str_lst:
     print(f"\n--- Processing Bronze for {date_str} ---")
-    utils.data_processing_bronze_table.process_bronze_table(
-        date_str, bronze_lms_directory, spark
-    )
-    utils.data_processing_feature_bronze.process_feature_bronze_table(
-        date_str, bronze_features_directory, spark
-    )
+    utils.data_processing_bronze_table.process_bronze_table(date_str, bronze_lms_directory, spark)
+    utils.data_processing_feature_bronze.process_feature_bronze_table(date_str, bronze_features_directory, spark)
 
 
-# create silver datalake
+# --- SILVER LAYER ---
 silver_loan_daily_directory = "datamart/silver/loan_daily/"
+silver_features_directory = "datamart/silver/features/"
 
-if not os.path.exists(silver_loan_daily_directory):
-    os.makedirs(silver_loan_daily_directory)
+for d in [silver_loan_daily_directory, silver_features_directory]:
+    if not os.path.exists(d):
+        os.makedirs(d)
 
-# run silver backfill
 for date_str in dates_str_lst:
-    utils.data_processing_silver_table.process_silver_table(
-        date_str, bronze_lms_directory, silver_loan_daily_directory, spark
-    )
+    print(f"\n--- Processing Silver for {date_str} ---")
+    # Silver Label Store
+    utils.data_processing_silver_table.process_silver_table(date_str, bronze_lms_directory, silver_loan_daily_directory, spark)
+    # Silver Feature Store
+    utils.data_processing_feature_silver.process_feature_silver_table(date_str, bronze_features_directory, silver_features_directory, spark)
 
 
-# create gold datalake
+# --- GOLD LAYER (LABELS ONLY FOR NOW) ---
 gold_label_store_directory = "datamart/gold/label_store/"
 
 if not os.path.exists(gold_label_store_directory):
     os.makedirs(gold_label_store_directory)
 
-# run gold backfill
 for date_str in dates_str_lst:
-    utils.data_processing_gold_table.process_labels_gold_table(
-        date_str,
-        silver_loan_daily_directory,
-        gold_label_store_directory,
-        spark,
-        dpd=30,
-        mob=6,
-    )
+    print(f"\n--- Processing Gold for {date_str} ---")
+    utils.data_processing_gold_table.process_labels_gold_table(date_str, silver_loan_daily_directory, gold_label_store_directory, spark, dpd = 30, mob = 6)
 
 
+# Final Check
 folder_path = gold_label_store_directory
-files_list = [
-    folder_path + os.path.basename(f) for f in glob.glob(os.path.join(folder_path, "*"))
-]
+files_list = [folder_path+os.path.basename(f) for f in glob.glob(os.path.join(folder_path, '*'))]
 df = spark.read.option("header", "true").parquet(*files_list)
-print("row_count:", df.count())
-
-df.show()
+print("\nFinal Gold Label Store Count:", df.count())
+df.show(5)
