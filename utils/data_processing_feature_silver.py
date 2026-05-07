@@ -44,7 +44,8 @@ def process_financials_silver(df):
         "Monthly_Balance",
     ]
     for c in numeric_cols:
-        df = df.withColumn(c, regexp_replace(col(c), r"[^0-9.]", "").cast(FloatType()))
+        df = df.withColumn(c, regexp_replace(col(c), r"[^0-9.\-]", "").cast(FloatType()))
+        df = df.withColumn(c, when(col(c) < 0, None).otherwise(col(c)))
 
     # 2. Clean Credit_Mix (handle '_' placeholder)
     df = df.withColumn(

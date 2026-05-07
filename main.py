@@ -18,6 +18,7 @@ import utils.data_processing_silver_table
 import utils.data_processing_gold_table
 import utils.data_processing_feature_bronze
 import utils.data_processing_feature_silver
+import utils.data_processing_feature_gold
 
 
 # Initialize SparkSession
@@ -94,18 +95,32 @@ for date_str in dates_str_lst:
 
 # --- GOLD LAYER (LABELS ONLY FOR NOW) ---
 gold_label_store_directory = "datamart/gold/label_store/"
+gold_features_directory = "datamart/gold/features/"
 
-if not os.path.exists(gold_label_store_directory):
-    os.makedirs(gold_label_store_directory)
+for d in [gold_label_store_directory, gold_features_directory]:
+    if not os.path.exists(d):
+        os.makedirs(d)
 
 for date_str in dates_str_lst:
     print(f"\n--- Processing Gold for {date_str} ---")
+    # Gold Label Store
     utils.data_processing_gold_table.process_labels_gold_table(date_str, silver_loan_daily_directory, gold_label_store_directory, spark, dpd = 30, mob = 6)
+    # Gold Feature Store
+    utils.data_processing_feature_gold.process_feature_gold_table(date_str, silver_features_directory, gold_features_directory, spark)
 
 
 # Final Check
 folder_path = gold_label_store_directory
 files_list = [folder_path+os.path.basename(f) for f in glob.glob(os.path.join(folder_path, '*'))]
-df = spark.read.option("header", "true").parquet(*files_list)
-print("\nFinal Gold Label Store Count:", df.count())
-df.show(5)
+if files_list:
+    df = spark.read.option("header", "true").parquet(*files_list)
+    print("\nFinal Gold Label Store Count:", df.count())
+    df.show(5)
+
+# Final Check Features
+folder_path = gold_features_directory
+files_list = [folder_path+os.path.basename(f) for f in glob.glob(os.path.join(folder_path, '*'))]
+if files_list:
+    df_feat = spark.read.option("header", "true").parquet(*files_list)
+    print("\nFinal Gold Feature Store Count:", df_feat.count())
+    df_feat.select("Customer_ID", "snapshot_date", "Age", "Annual_Income", "fe_1").show(5)
