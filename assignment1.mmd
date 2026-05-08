@@ -10,34 +10,34 @@ flowchart LR
     classDef ml fill:#4caf50,stroke:#2e7d32,stroke-width:2px,color:#fff;
     classDef note fill:#fffbe6,stroke:#f0c040,stroke-width:1px,color:#333;
 
-    subgraph Raw [Raw Source Data]
+    subgraph Raw ["Raw Source Data"]
         R1[/lms_loan_daily.csv/]
         R2[/features_attributes.csv/]
         R3[/features_financials.csv/]
         R4[/feature_clickstream.csv/]
     end
 
-    subgraph Bronze [Bronze Layer: Raw Extraction]
+    subgraph Bronze ["Bronze Layer: Raw Extraction"]
         B1[(bronze_loan_daily)]
         B2[(bronze_attributes)]
         B3[(bronze_financials)]
         B4[(bronze_clickstream)]
     end
 
-    subgraph Silver [Silver Layer: Cleansed & Conformed]
+    subgraph Silver ["Silver Layer: Cleansed & Conformed"]
         S1[(silver_loan_daily)]
         S2[(silver_attributes)]
         S3[(silver_financials)]
         S4[(silver_clickstream)]
     end
 
-    subgraph Gold [Gold Layer: Business & ML Ready]
+    subgraph Gold ["Gold Layer: Business & ML Ready"]
         G1[(gold_label_store)]
         G2[(gold_feature_store)]
     end
     
-    subgraph ML [Machine Learning Phase]
-        M1{{"PIT Join\n(Drop future label snapshot_date)"}}
+    subgraph ML ["Machine Learning Phase"]
+        M1{{"PIT Join<br/>(Drop future label snapshot_date)"}}
         M2{{"OOT Split & Model Training"}}
     end
 
@@ -46,24 +46,24 @@ flowchart LR
     R3 -->|Filter by snapshot_date| B3
     R4 -->|Filter by snapshot_date| B4
 
-    B1 -->|Schema Enforce,<br/>Calc DPD & MOB| S1
-    B2 -->|Drop PII,<br/>Clean Age| S2
-    B3 -->|Sanitize Strings,<br/>Format Credit Mix| S3
+    B1 -->|"Schema Enforce,<br/>Calc DPD & MOB"| S1
+    B2 -->|"Drop PII,<br/>Clean Age"| S2
+    B3 -->|"Sanitize Strings,<br/>Format Credit Mix"| S3
     B4 -->|Cast to Floats| S4
 
-    S1 -->|Filter MOB=6,<br/>Target = DPD >= 30,<br/>Keep loan_start_date| G1
+    S1 -->|"Filter MOB=6,<br/>Target = DPD >= 30,<br/>Keep loan_start_date"| G1
     
-    S2 -->|Inner Join on<br/>Customer_ID & snapshot_date| G2
-    S3 -->|Inner Join on<br/>Customer_ID & snapshot_date| G2
-    S4 -->|Inner Join on<br/>Customer_ID & snapshot_date| G2
+    S2 -->|"Inner Join on<br/>Customer_ID & snapshot_date"| G2
+    S3 -->|"Inner Join on<br/>Customer_ID & snapshot_date"| G2
+    S4 -->|"Inner Join on<br/>Customer_ID & snapshot_date"| G2
     
     %% Annotation node for imputation step
-    N1[\"Impute Nulls:\n-1.0 & 'Unknown'\"]
+    N1[\"Impute Nulls:<br/>-1.0 & 'Unknown'"/]
     G2 -.-> N1
 
-    G1 -.->|l.Customer_ID &<br/>l.loan_start_date| M1
-    G2 -.->|f.Customer_ID &<br/>f.snapshot_date| M1
-    M1 -.->|Train on 2023,<br/>Test on 2024+| M2
+    G1 -.->|"l.Customer_ID &<br/>l.loan_start_date"| M1
+    G2 -.->|"f.Customer_ID &<br/>f.snapshot_date"| M1
+    M1 -.->|"Train on 2023,<br/>Test on 2024+"| M2
 
     %% Assign styles
     class R1,R2,R3,R4 raw;
