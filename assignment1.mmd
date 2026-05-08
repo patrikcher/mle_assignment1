@@ -36,7 +36,8 @@ flowchart LR
     end
     
     subgraph ML [Machine Learning Phase]
-        M1{{Model Training}}
+        M1{{"PIT Join\n(Drop future label snapshot_date)"}}
+        M2{{"OOT Split & Model Training"}}
     end
 
     R1 -->|Extract as-is| B1
@@ -49,21 +50,22 @@ flowchart LR
     B3 -->|Sanitize Strings,<br/>Format Credit Mix| S3
     B4 -->|Cast to Floats| S4
 
-    S1 -->|Filter MOB=6,<br/>Target = DPD >= 30| G1
+    S1 -->|Filter MOB=6,<br/>Target = DPD >= 30,<br/>Keep loan_start_date| G1
     
-    S2 -->|Inner Join on<br/>Customer_ID| G2
-    S3 -->|Inner Join on<br/>Customer_ID| G2
-    S4 -->|Inner Join on<br/>Customer_ID| G2
+    S2 -->|Inner Join on<br/>Customer_ID & snapshot_date| G2
+    S3 -->|Inner Join on<br/>Customer_ID & snapshot_date| G2
+    S4 -->|Inner Join on<br/>Customer_ID & snapshot_date| G2
     
     %% Note pointing to the join/imputation
     G2 -.->|Impute Nulls<br/>-1.0 & 'Unknown'| G2
 
-    G1 -.->|Target Variable Y| M1
-    G2 -.->|Input Features X| M1
+    G1 -.->|Join on Customer_ID &<br/>loan_start_date| M1
+    G2 -.->|Join on Customer_ID &<br/>snapshot_date| M1
+    M1 -.->|Train on 2023,<br/>Test on 2024+| M2
 
     %% Assign styles
     class R1,R2,R3,R4 raw;
     class B1,B2,B3,B4 bronze;
     class S1,S2,S3,S4 silver;
     class G1,G2 gold;
-    class M1 ml;
+    class M1,M2 ml;
