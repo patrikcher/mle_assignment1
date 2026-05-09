@@ -100,19 +100,27 @@ cols_to_drop = [
 X = df_merged.drop(columns=[c for c in cols_to_drop if c in df_merged.columns])
 y = df_merged["label"]
 
-# One-hot encode string/categorical columns so Logistic Regression doesn't crash
-categorical_cols = X.select_dtypes(include=["object", "string"]).columns.tolist()
-if categorical_cols:
-    X = pd.get_dummies(X, columns=categorical_cols, drop_first=True)
-
 # 5. Out-of-Time Train/Test Split
 # We train on historical data (2023) and validate on future data (2024 onwards)
+# CRITICAL: We split BEFORE encoding to prevent Train-Test Contamination.
 split_date = pd.to_datetime("2024-01-01")
 train_mask = df_merged["loan_start_date"] < split_date
 test_mask = df_merged["loan_start_date"] >= split_date
 
-X_train, y_train = X[train_mask], y[train_mask]
-X_test, y_test = X[test_mask], y[test_mask]
+X_train, y_train = X[train_mask].copy(), y[train_mask].copy()
+X_test, y_test = X[test_mask].copy(), y[test_mask].copy()
+
+# One-hot encode string/categorical columns so Logistic Regression doesn't crash
+categorical_cols = X_train.select_dtypes(include=["object", "string"]).columns.tolist()
+if categorical_cols:
+    for col in categorical_cols:
+        # Extract categories strictly from the training set to prevent leakage
+        train_cats = X_train[col].astype('category').cat.categories
+        X_train[col] = pd.Categorical(X_train[col], categories=train_cats)
+        X_test[col] = pd.Categorical(X_test[col], categories=train_cats)
+        
+    X_train = pd.get_dummies(X_train, columns=categorical_cols, drop_first=True)
+    X_test = pd.get_dummies(X_test, columns=categorical_cols, drop_first=True)
 
 print(f"Train Size (before {split_date.date()}): {len(X_train)}")
 print(f"Test Size (after {split_date.date()}): {len(X_test)}")

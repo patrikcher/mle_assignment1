@@ -1,5 +1,5 @@
 import os
-from pyspark.sql.functions import col, regexp_replace, when, split, trim
+from pyspark.sql.functions import col, regexp_replace, when, split, trim, lower
 from pyspark.sql.types import IntegerType, FloatType, DateType
 
 
@@ -44,7 +44,9 @@ def process_financials_silver(df):
         "Monthly_Balance",
     ]
     for c in numeric_cols:
-        df = df.withColumn(c, regexp_replace(col(c), r"[^0-9.\-]", "").cast(FloatType()))
+        df = df.withColumn(
+            c, regexp_replace(col(c), r"[^0-9.\-]", "").cast(FloatType())
+        )
         df = df.withColumn(c, when(col(c) < 0, None).otherwise(col(c)))
 
     # 2. Clean Credit_Mix (handle '_' placeholder)
@@ -123,6 +125,9 @@ def process_feature_silver_table(
             df = process_financials_silver(df)
         elif table == "clickstream":
             df = process_clickstream_silver(df)
+
+        # 2.5 Standardize Customer_ID for consistent joins
+        df = df.withColumn("Customer_ID", lower(trim(col("Customer_ID"))))
 
         # 3. Save to Silver (using Parquet for better performance)
         target_dir = os.path.join(silver_directory, table)
